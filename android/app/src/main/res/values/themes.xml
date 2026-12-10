@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="f32_bg">#0B0B14</color>
+    <style name="Theme.F32" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/f32_bg</item>
+        <item name="android:statusBarColor">@color/f32_bg</item>
+        <item name="android:navigationBarColor">@color/f32_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

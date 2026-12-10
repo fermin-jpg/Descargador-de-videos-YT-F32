@@ -1,0 +1,36 @@
+/* Ajustes extra para la versión de móvil (se carga después de style.css) */
+html, body {
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    align-items: flex-start;
+    padding: 56px 14px 20px;
+}
+
+/* Evita que Android haga zoom al tocar el campo de texto */
+input, select {
+    font-size: 16px !important;
+}
+
+.success-filename {
+    word-break: break-word;
+}
+
+footer .copyright + .copyright {
+    margin-top: 4px;
+}
+
+@media (max-width: 580px) {
+    .settings-btn {
+        top: 12px;
+    }
+
+    .card {
+        padding: 20px 16px;
+    }
+
+    .modal-content {
+        width: calc(100% - 28px);
+    }
+}

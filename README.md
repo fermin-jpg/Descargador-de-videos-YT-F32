@@ -2,7 +2,31 @@
 
 Descarga videos y audio de YouTube en máxima calidad desde una interfaz moderna, elegante y fácil de usar. Todo en local, sin servicios de terceros.
 
-## 🪄Instrucciones 
+## 📱 Versión para móvil (Android)
+
+### [⬇️ Descargar la APK para Android](https://github.com/fermin-jpg/Descargador-de-videos-YT-F32/raw/main/android/APK/UniversalF32-movil-arm64.apk)
+
+Descarga vídeos en MP4 y música en MP3 directamente en el móvil, sin necesitar el PC.
+
+1 - Descarga la APK desde el enlace de arriba en tu móvil (unos 58 MB).
+
+2 - Ábrela y acepta «Instalar apps de origen desconocido» cuando lo pida.
+
+3 - Pega un enlace, o usa **Compartir → Universal F32** desde YouTube o el navegador.
+
+4 - Los archivos se guardan en **Descargas/Universal F32**.
+
+Los MP3 llevan la miniatura como carátula y la letra de la canción, si está disponible en [LRCLIB](https://lrclib.net).
+
+> Requiere Android 7 o superior y un móvil de 64 bits (arm64). No está disponible para iPhone.
+
+El código está en la carpeta [`android/`](android/). La APK incluye componentes con licencia GPL-3.0 ([más información](android/LEEME.md)).
+
+---
+
+## 💻 Versión para PC (Windows)
+
+### 🪄Instrucciones 
 
 1 - Descargar Pyhton : https://www.python.org/downloads/
 
