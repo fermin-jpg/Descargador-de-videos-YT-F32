@@ -33,16 +33,20 @@ object Downloader {
     /** Igual que downloads_db en Python. */
     val jobs = ConcurrentHashMap<String, JSONObject>()
 
-    /** Ficheros ya guardados en Descargas (id -> Uri) para poder abrirlos. */
-    val savedUris = ConcurrentHashMap<String, Uri>()
-    @Volatile var lastSaved: Uri? = null
 
     // En el móvil no lanzamos todas las descargas a la vez como en el PC: máximo 2 simultáneas.
     private val executor = Executors.newFixedThreadPool(2)
     val activeCount = AtomicInteger(0)
+    private val nextOrder = AtomicInteger(0)
+
+    /** No se usa cacheDir: Android la vacía cuando queda poco espacio y rompería la descarga a medias. */
+    private fun tempRoot() = File(appContext.noBackupFilesDir, "dl")
 
     fun init(context: Context) {
         appContext = context.applicationContext
+        // Restos de descargas cortadas porque se cerró la app a la mitad.
+        tempRoot().deleteRecursively()
+        File(appContext.cacheDir, "dl").deleteRecursively()
     }
 
     // ─── Detección DRM (idéntica a detect_drm_platform) ───────────────────────
@@ -128,7 +132,7 @@ object Downloader {
         val resp = try {
             YoutubeDL.execute(req)
         } catch (e: Exception) {
-            throw IllegalArgumentException("No se pudo obtener información: ${cleanError(e.message)}")
+            throw IllegalArgumentException(explain(cleanError(e.message)))
         }
         val out = resp.out.trim()
         val jsonStart = out.indexOf('{')
@@ -178,10 +182,13 @@ object Downloader {
     }
 
     // ─── /api/download ────────────────────────────────────────────────────────
-    fun startDownload(url: String, qualityId: String, title: String? = null): String {
+    fun startDownload(url: String, qualityId: String, title: String? = null, thumbnail: String? = null): String {
         val id = UUID.randomUUID().toString().replace("-", "")
         jobs[id] = JSONObject().put("status", "starting").put("percent", 0.0)
-            .put("speed", "0 B/s").put("eta", "En cola...").apply { if (title != null) put("title", title) }
+            .put("speed", "0 B/s").put("eta", "En cola")
+            .put("id", id).put("order", nextOrder.getAndIncrement())
+            .put("url", url).put("quality_id", qualityId)
+            .put("title", title?.ifBlank { null } ?: url).put("thumbnail", thumbnail ?: "")
         activeCount.incrementAndGet()
         DownloadService.refresh(appContext)
         executor.execute {
@@ -194,6 +201,28 @@ object Downloader {
         }
         return id
     }
+
+    /** Descargas canceladas por el usuario que todavía no han terminado de pararse. */
+    private val cancelled: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private class CancelledByUser : Exception()
+
+    /** Cancela una descarga en curso o en cola; si ya había terminado o fallado, la quita de la lista. */
+    fun cancelOrDismiss(id: String) {
+        val job = jobs[id] ?: return
+        val active = synchronized(job) { job.optString("status") !in setOf("completed", "failed") }
+        if (active) {
+            cancelled.add(id)
+            YoutubeDL.destroyProcessById(id)
+        }
+        jobs.remove(id)
+    }
+
+    /** Todas las descargas de esta sesión, en el orden en que se descargan. */
+    fun listJobs(): JSONArray = JSONArray(
+        jobs.values.map { synchronized(it) { JSONObject(it.toString()) } }.sortedBy { it.optInt("order") })
+
+    private fun checkCancelled(id: String) { if (id in cancelled) throw CancelledByUser() }
 
     private val MEDIA_EXTENSIONS = setOf("mp3", "mp4", "m4a", "webm", "mkv", "opus", "ogg", "mov")
 
@@ -208,10 +237,12 @@ object Downloader {
     }
 
     private fun runDownload(id: String, url: String, qualityId: String) {
-        val workDir = File(appContext.cacheDir, "dl/$id").apply { mkdirs() }
+        val workDir = File(tempRoot(), id).apply { mkdirs() }
         try {
+            checkCancelled(id)
             Engine.awaitReady()
-            update(id) { put("eta", "Conectando...") }
+            checkCancelled(id)
+            update(id) { put("eta", "Conectando") }
 
             val req = YoutubeDLRequest(url)
                 .addOption("--no-playlist")
@@ -258,19 +289,21 @@ object Downloader {
                         val speed = speedRegex.find(line)?.groupValues?.get(1)?.replace(" ", "") ?: "--"
                         update(id) {
                             put("status", "downloading")
-                            put("percent", Math.round(progress * 10) / 10.0)
+                            // Vídeo y audio se bajan por separado: que la barra no retroceda al empezar el audio.
+                            put("percent", maxOf(optDouble("percent", 0.0), Math.round(progress * 10) / 10.0))
                             put("speed", speed)
                             put("eta", fmtEta(eta))
                         }
                     }
-                    line.startsWith("[ExtractAudio]") -> update(id) { put("status", "processing"); put("percent", 100.0); put("eta", "Convirtiendo a MP3...") }
-                    line.startsWith("[Merger]") -> update(id) { put("status", "processing"); put("percent", 100.0); put("eta", "Fusionando video y audio...") }
+                    line.startsWith("[ExtractAudio]") -> update(id) { put("status", "processing"); put("percent", 100.0); put("eta", "Convirtiendo a MP3") }
+                    line.startsWith("[Merger]") -> update(id) { put("status", "processing"); put("percent", 100.0); put("eta", "Uniendo vídeo y audio") }
                     line.startsWith("[Metadata]") || line.startsWith("[FixupM") || line.startsWith("[VideoConvertor]") ->
-                        update(id) { put("status", "processing"); put("percent", 100.0); put("eta", "Procesando...") }
+                        update(id) { put("status", "processing"); put("percent", 100.0); put("eta", "Procesando") }
                 }
             }
 
-            update(id) { put("status", "processing"); put("percent", 100.0); put("speed", "--"); put("eta", "Guardando en el móvil...") }
+            checkCancelled(id)
+            update(id) { put("status", "processing"); put("percent", 100.0); put("speed", "--"); put("eta", "Guardando en el móvil") }
 
             val result = workDir.listFiles()
                 ?.filter { it.isFile && it.extension.lowercase() in MEDIA_EXTENSIONS }
@@ -278,7 +311,7 @@ object Downloader {
                 ?: throw IllegalStateException("yt-dlp terminó pero no se encontró el archivo descargado")
 
             if (result.extension.equals("mp3", ignoreCase = true)) {
-                update(id) { put("eta", "Buscando la letra...") }
+                update(id) { put("eta", "Buscando la letra") }
                 val infoJson = workDir.listFiles()?.firstOrNull { it.name.endsWith(".info.json") }
                 try {
                     Lyrics.addLyricsToMp3(result, infoJson)
@@ -287,31 +320,48 @@ object Downloader {
                 }
             }
 
+            checkCancelled(id)
             val (uri, displayPath) = saveToDownloads(result)
-            savedUris[id] = uri
-            lastSaved = uri
             update(id) {
                 put("status", "completed"); put("percent", 100.0); put("eta", "Completado")
                 put("filename", result.name); put("filepath", displayPath)
+                put("file_id", uri.lastPathSegment ?: ""); put("finished", System.currentTimeMillis())
             }
         } catch (e: Throwable) {
+            if (id in cancelled) {
+                Log.i(TAG, "download $id cancelled")
+                return
+            }
             Log.e(TAG, "download $id failed", e)
             val clean = cleanError(e.message ?: e.toString())
-            val msg = when {
-                "HTTP Error 403" in clean -> "Error 403: acceso denegado por la web. Ve a Ajustes y pulsa \"Actualizar motor\", luego vuelve a intentarlo."
-                "This video is unavailable" in clean || "Video unavailable" in clean -> "El vídeo no está disponible, es privado o ha sido eliminado."
-                else -> clean
-            }
-            update(id) { put("status", "failed"); put("error", msg) }
+            // FFmpeg solo dice "Conversion failed" si se llena el disco al unir vídeo y audio.
+            val used = workDir.walk().filter { it.isFile }.sumOf { it.length() }
+            val outOfSpace = workDir.usableSpace < 20_000_000L || ("Postprocessing" in clean && workDir.usableSpace < used)
+            val msg = if (outOfSpace) NO_SPACE else explain(clean)
+            update(id) { put("status", "failed"); put("error", msg); put("finished", System.currentTimeMillis()) }
         } finally {
+            cancelled.remove(id)
             workDir.deleteRecursively()
         }
     }
 
     private fun fmtEta(eta: Long): String = when {
         eta <= 0 -> "--:--"
-        eta > 60 -> "${eta / 60}m ${eta % 60}s"
-        else -> "${eta}s"
+        eta > 60 -> "${eta / 60} min ${eta % 60} s"
+        else -> "$eta s"
+    }
+
+    private const val NO_SPACE = "No queda espacio en el móvil. Libera un poco y vuelve a intentarlo."
+
+    /** Traduce los errores más habituales de yt-dlp a algo que se entienda y diga qué hacer. */
+    private fun explain(clean: String): String = when {
+        "No address associated" in clean || "Network is unreachable" in clean || "name resolution" in clean ->
+            "No hay conexión a internet. Conéctate y vuelve a intentarlo."
+        "No space left" in clean || "ENOSPC" in clean -> NO_SPACE
+        "HTTP Error 403" in clean -> "La web ha rechazado la descarga (error 403). Ve a Ajustes, actualiza el motor y vuelve a intentarlo."
+        "Video unavailable" in clean || "video is unavailable" in clean -> "El vídeo no está disponible: es privado o se ha eliminado."
+        "Unsupported URL" in clean -> "Esta web no es compatible o el enlace no lleva a un vídeo."
+        else -> clean.replace(Regex("""^ERROR:\s*"""), "")
     }
 
     fun cleanError(msg: String?): String {

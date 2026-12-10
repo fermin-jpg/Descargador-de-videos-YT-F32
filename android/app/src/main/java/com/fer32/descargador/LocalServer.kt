@@ -51,7 +51,8 @@ class LocalServer(private val context: Context) : NanoHTTPD("127.0.0.1", 0) {
                 else json(Response.Status.OK, Downloader.fetchInfo(url))
             }
             route == "download" && post -> {
-                val id = Downloader.startDownload(body.getString("url"), body.getString("quality_id"))
+                val id = Downloader.startDownload(body.getString("url"), body.getString("quality_id"),
+                    body.optString("title"), body.optString("thumbnail"))
                 json(Response.Status.OK, JSONObject().put("download_id", id))
             }
             route == "download/batch" && post -> {
@@ -60,27 +61,44 @@ class LocalServer(private val context: Context) : NanoHTTPD("127.0.0.1", 0) {
                 for (i in 0 until items.length()) {
                     val it = items.getJSONObject(i)
                     val title = it.optString("title")
-                    val id = Downloader.startDownload(it.getString("url"), it.getString("quality_id"), title)
+                    val id = Downloader.startDownload(it.getString("url"), it.getString("quality_id"), title, it.optString("thumbnail"))
                     results.put(JSONObject().put("title", title).put("download_id", id))
                 }
                 json(Response.Status.OK, JSONObject().put("downloads", results))
             }
-            route.startsWith("download/status/") -> {
-                val id = route.removePrefix("download/status/")
-                val job = Downloader.jobs[id]
-                    ?: return json(Response.Status.NOT_FOUND, JSONObject().put("detail", "ID no encontrado"))
-                json(Response.Status.OK, synchronized(job) { JSONObject(job.toString()) })
+            route == "jobs" -> json(Response.Status.OK, JSONObject().put("jobs", Downloader.listJobs()))
+            route == "jobs/cancel" && post -> {
+                Downloader.cancelOrDismiss(body.optString("id"))
+                json(Response.Status.OK, JSONObject().put("success", true))
             }
-            route == "open-file" && post -> {
-                val id = body.optString("download_id")
-                val uri = Downloader.savedUris[id]
-                    ?: Downloader.lastSaved
-                    ?: return json(Response.Status.OK, JSONObject().put("success", false).put("error", "No hay ningún archivo descargado todavía"))
+            route == "library" -> json(Response.Status.OK, JSONObject().put("files", Library.list(context)))
+            route.startsWith("thumb/") -> {
+                val bytes = Library.thumbnail(context, route.removePrefix("thumb/"))
+                    ?: return text(Response.Status.NOT_FOUND, "Not found")
+                newFixedLengthResponse(Response.Status.OK, "image/jpeg", bytes.inputStream(), bytes.size.toLong())
+                    .apply { addHeader("Cache-Control", "private, max-age=86400") }
+            }
+            route == "file/delete" && post -> {
+                val ok = Library.delete(context, body.optString("id"))
+                json(Response.Status.OK, JSONObject().put("success", ok).put("error", "No se pudo eliminar el archivo"))
+            }
+            route == "file/share" && post -> {
+                val uri = Library.uri(context, body.optString("id")) ?: return fileMissing()
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = Downloader.mimeForUri(uri)
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = android.content.ClipData.newRawUri(null, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startSafely(Intent.createChooser(send, "Compartir").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            route == "file/open" && post -> {
+                val uri = Library.uri(context, body.optString("id")) ?: return fileMissing()
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, Downloader.mimeForUri(uri))
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                startSafely(Intent.createChooser(intent, "Abrir con").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                startSafely(intent)
             }
             route == "open-folder" && post -> {
                 // Intenta abrir directamente Descargas/Universal F32 en el gestor de archivos;
@@ -112,6 +130,9 @@ class LocalServer(private val context: Context) : NanoHTTPD("127.0.0.1", 0) {
             else -> json(Response.Status.NOT_FOUND, JSONObject().put("detail", "Ruta no encontrada"))
         }
     }
+
+    private fun fileMissing() = json(Response.Status.OK,
+        JSONObject().put("success", false).put("error", "Ese archivo ya no está en el móvil"))
 
     private fun startSafely(intent: Intent): Response = try {
         context.startActivity(intent)

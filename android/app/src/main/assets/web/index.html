@@ -2,286 +2,67 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
-    <title>Descargador Universal F32 v1.0.0 - Creado para Fer32</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="static/style.css">
-    <link rel="stylesheet" href="static/mobile.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>Universal F32</title>
+    <link rel="stylesheet" href="static/app.css">
 </head>
 <body>
-    <div class="background-glows">
-        <div class="glow glow-1"></div>
-        <div class="glow glow-2"></div>
-    </div>
+    <!-- Iconos incluidos en la app: se ven también sin conexión -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
+        <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2.5"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 5z"/></symbol>
+        <symbol id="i-go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/></symbol>
+        <symbol id="i-retry" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5V8H15"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+        <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="2.5"/><circle cx="17" cy="5.5" r="2.5"/><circle cx="17" cy="18.5" r="2.5"/><path d="M8.7 10.8l6.1-4M8.7 13.2l6.1 4"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.2 11v5M13.8 11v5"/></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
+        <symbol id="i-video" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M10.2 9.2v5.6l4.6-2.8z"/></symbol>
+        <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    </svg>
 
-    <!-- Settings Button -->
-    <button id="settings-btn" class="settings-btn" aria-label="Ajustes">
-        <i class="fa-solid fa-gear"></i>
-    </button>
-
-    <div class="app-container">
-        <!-- Header -->
+    <div id="app">
         <header>
-            <div class="logo">
-                <i class="fa-solid fa-wand-magic-sparkles logo-icon"></i>
-                <h1>Universal <span>F32</span></h1>
-                <span class="version-tag">Premium</span>
-            </div>
-            <p class="subtitle">Descarga vídeos (MP4) y música (MP3) directamente en tu móvil. También puedes usar «Compartir» desde YouTube, TikTok o el navegador.</p>
+            <h1>Universal F32</h1>
+            <button id="settings-btn" class="icon-btn" aria-label="Ajustes"><svg><use href="#i-gear"/></svg></button>
         </header>
 
-        <main>
-            <!-- URL Input -->
-            <section class="card input-card">
-                <div class="input-group">
-                    <div class="input-wrapper">
-                        <i class="fa-solid fa-link input-icon"></i>
-                        <input type="text" id="url-input"
-                            placeholder="Pega un enlace de YouTube, TikTok, Instagram..."
-                            inputmode="url"
-                            autocomplete="off">
-                        <button id="clear-btn" class="clear-btn" style="display:none;" aria-label="Limpiar">
-                            <i class="fa-solid fa-xmark"></i>
-                        </button>
-                        <button id="paste-btn" class="clear-btn paste-btn" aria-label="Pegar">
-                            <i class="fa-solid fa-paste"></i>
-                        </button>
-                    </div>
-                    <button id="fetch-btn" class="primary-btn ripple">
-                        <span>Analizar</span>
-                        <i class="fa-solid fa-wand-magic-sparkles"></i>
-                    </button>
-                </div>
-                <div id="url-error" class="error-text" style="display:none;">
-                    <i class="fa-solid fa-circle-exclamation"></i>
-                    <span id="error-message">Enlace no válido</span>
-                </div>
-            </section>
+        <nav id="filters" aria-label="Filtrar descargas" hidden>
+            <button data-filter="all" aria-pressed="true">Todo</button>
+            <button data-filter="video" aria-pressed="false">Vídeos</button>
+            <button data-filter="audio" aria-pressed="false">Música</button>
+        </nav>
 
-            <!-- Loading -->
-            <section id="loading-section" class="card loading-card" style="display:none;">
-                <div class="spinner-wrapper">
-                    <div class="double-bounce1"></div>
-                    <div class="double-bounce2"></div>
-                </div>
-                <p>Analizando el contenido, buscando formatos disponibles...</p>
-            </section>
-
-            <!-- ── DRM Warning Card (NEW) ── -->
-            <section id="drm-section" class="card drm-card" style="display:none;">
-                <div class="drm-icon-wrapper">
-                    <div class="drm-lock-container">
-                        <i class="fa-solid fa-lock drm-lock"></i>
-                        <i class="fa-solid fa-shield-halved drm-shield"></i>
-                    </div>
-                </div>
-                <div class="drm-content">
-                    <h2 class="drm-title">Contenido Protegido por DRM</h2>
-                    <p class="drm-subtitle">Hemos detectado un enlace de <span id="drm-platform-name" class="drm-platform-highlight">Plataforma</span></p>
-                    
-                    <div class="drm-explanation-box">
-                        <p id="drm-explanation-text">
-                            Esta plataforma utiliza protección de cifrado DRM (Digital Rights Management) como Widevine para encriptar sus transmisiones. 
-                            Por restricciones legales y técnicas insalvables locales, no es posible descargar la señal directamente.
-                        </p>
-                    </div>
-
-                    <div class="drm-tips-list">
-                        <div class="drm-tip-item">
-                            <i class="fa-solid fa-circle-info"></i>
-                            <span>Las plataformas de streaming ofrecen su propia función "Descargar para ver sin conexión" en sus aplicaciones oficiales.</span>
-                        </div>
-                        <div class="drm-tip-item">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
-                            <span>Evita usar sitios web o extensiones que prometan descifrar DRM; muchas de ellas contienen software dañino.</span>
-                        </div>
-                    </div>
-
-                    <button id="drm-dismiss-btn" class="primary-btn action-btn ripple drm-btn">
-                        <span>Entendido, volver a intentar</span>
-                        <i class="fa-solid fa-arrow-rotate-left"></i>
-                    </button>
-                </div>
-            </section>
-
-            <!-- ── Single Video Info ── -->
-            <section id="info-section" class="card info-card" style="display:none;">
-                <div class="video-details-layout">
-                    <div class="thumbnail-container">
-                        <img id="video-thumbnail" src="" alt="Miniatura">
-                        <span id="video-duration" class="duration-badge">0:00</span>
-                    </div>
-                    <div class="metadata-container">
-                        <h2 id="video-title" class="video-title">Título del Video</h2>
-                        <p id="video-uploader" class="video-uploader">
-                            <i class="fa-solid fa-circle-user"></i> Canal
-                        </p>
-                        <div class="form-group">
-                            <label for="quality-select">
-                                <i class="fa-solid fa-sliders"></i> Selecciona la Calidad:
-                            </label>
-                            <div class="select-wrapper">
-                                <select id="quality-select"></select>
-                                <i class="fa-solid fa-chevron-down select-chevron"></i>
-                            </div>
-                        </div>
-                        <button id="download-btn" class="primary-btn action-btn ripple">
-                            <span>Comenzar Descarga</span>
-                            <i class="fa-solid fa-download"></i>
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ── Playlist Panel ── -->
-            <section id="playlist-section" class="card playlist-card" style="display:none;">
-                <!-- Playlist header -->
-                <div class="playlist-header">
-                    <div class="playlist-meta">
-                        <i class="fa-solid fa-list-ul playlist-icon"></i>
-                        <div>
-                            <h2 id="playlist-title" class="playlist-title">Lista de reproducción</h2>
-                            <p id="playlist-uploader" class="playlist-uploader"></p>
-                        </div>
-                    </div>
-                    <span id="playlist-count" class="playlist-count-badge">0 videos</span>
-                </div>
-
-                <!-- Quality selector for all playlist downloads -->
-                <div class="form-group playlist-quality-group">
-                    <label for="playlist-quality-select">
-                        <i class="fa-solid fa-sliders"></i> Calidad para todos los videos:
-                    </label>
-                    <div class="select-wrapper">
-                        <select id="playlist-quality-select"></select>
-                        <i class="fa-solid fa-chevron-down select-chevron"></i>
-                    </div>
-                </div>
-
-                <!-- Select all / none controls -->
-                <div class="playlist-controls">
-                    <button id="select-all-btn" class="ctrl-btn">
-                        <i class="fa-solid fa-check-double"></i> Seleccionar todos
-                    </button>
-                    <button id="select-none-btn" class="ctrl-btn">
-                        <i class="fa-solid fa-xmark"></i> Deseleccionar todos
-                    </button>
-                    <span id="selected-count-label" class="selected-count">0 seleccionados</span>
-                </div>
-
-                <!-- Video list -->
-                <div id="playlist-video-list" class="playlist-video-list">
-                    <!-- dynamic items injected here -->
-                </div>
-
-                <!-- Download selected -->
-                <button id="playlist-download-btn" class="primary-btn playlist-dl-btn ripple" disabled>
-                    <i class="fa-solid fa-download"></i>
-                    <span id="playlist-dl-btn-label">Descargar seleccionados (0)</span>
-                </button>
-            </section>
-
-            <!-- ── Batch Progress Panel ── -->
-            <section id="batch-progress-section" class="card batch-progress-card" style="display:none;">
-                <div class="batch-progress-header">
-                    <h3><i class="fa-solid fa-layer-group"></i> Descargando lista de reproducción</h3>
-                    <span id="batch-overall-label" class="batch-overall-label">0 / 0 completados</span>
-                </div>
-                <!-- Overall bar -->
-                <div class="progress-bar-container" style="margin-bottom:20px;">
-                    <div id="batch-overall-bar" class="progress-bar-fill" style="width:0%;"></div>
-                </div>
-                <!-- Per-item list -->
-                <div id="batch-items-list" class="batch-items-list"></div>
-
-                <div id="batch-done-actions" class="success-actions" style="display:none;">
-                    <p class="success-msg">
-                        <i class="fa-solid fa-circle-check"></i>
-                        ¡Todas las descargas han finalizado!
-                    </p>
-                    <button id="batch-open-folder-btn" class="secondary-btn ripple">
-                        <i class="fa-solid fa-folder-open"></i> Abrir Carpeta de Descargas
-                    </button>
-                </div>
-            </section>
-
-            <!-- ── Single Download Progress ── -->
-            <section id="progress-section" class="card progress-card" style="display:none;">
-                <div class="progress-header">
-                    <div class="progress-title">
-                        <i class="fa-solid fa-spinner fa-spin icon-spinner" id="progress-spinner"></i>
-                        <i class="fa-solid fa-circle-check icon-success" id="progress-success-icon" style="display:none;"></i>
-                        <i class="fa-solid fa-triangle-exclamation icon-failed" id="progress-failed-icon" style="display:none;"></i>
-                        <span id="progress-status-title">Descargando...</span>
-                    </div>
-                    <span id="progress-percentage-text">0%</span>
-                </div>
-                <div class="progress-bar-container">
-                    <div id="progress-bar-fill" class="progress-bar-fill" style="width:0%;"></div>
-                </div>
-                <div class="progress-stats">
-                    <div class="stat-box">
-                        <span class="stat-label">Velocidad</span>
-                        <span id="stat-speed" class="stat-value">-- MB/s</span>
-                    </div>
-                    <div class="stat-box">
-                        <span class="stat-label">Tiempo Restante</span>
-                        <span id="stat-eta" class="stat-value">--:--</span>
-                    </div>
-                </div>
-                <div id="success-action-container" class="success-actions" style="display:none;">
-                    <p class="success-msg"><i class="fa-solid fa-circle-check"></i> ¡Descarga completada!</p>
-                    <p id="success-filename" class="success-filename"></p>
-                    <button id="open-folder-btn-success" class="secondary-btn ripple">
-                        <i class="fa-solid fa-play"></i> Abrir archivo
-                    </button>
-                </div>
-                <div id="failed-action-container" class="failed-actions" style="display:none;">
-                    <p class="failed-msg"><i class="fa-solid fa-circle-xmark"></i> Error al descargar:</p>
-                    <p id="failed-error-msg" class="failed-error-msg"></p>
-                </div>
-            </section>
+        <main id="scroll">
+            <div id="jobs"></div>
+            <div id="files"></div>
+            <div id="empty" hidden>
+                <h2>Aún no has descargado nada</h2>
+                <p>En YouTube, TikTok o Instagram pulsa <b>Compartir</b> y elige <b>Universal F32</b>.</p>
+                <p>También puedes copiar el enlace y pulsar <b>Pegar</b> aquí abajo.</p>
+            </div>
+            <p id="empty-filter" hidden></p>
         </main>
 
-        <footer>
-            <button id="global-open-folder-btn" class="text-btn">
-                <i class="fa-solid fa-folder-open"></i>
-                <span>Abrir carpeta de descargas</span>
-            </button>
-            <p class="copyright">Se guarda en Descargas/Universal F32</p>
-            <p class="copyright">&copy; 2026 Descargador Universal F32 · Versión móvil</p>
-        </footer>
+        <form id="dock" autocomplete="off" novalidate>
+            <input id="url-input" type="url" inputmode="url" enterkeyhint="go" placeholder="Enlace del vídeo" aria-label="Enlace del vídeo">
+            <button id="clear-btn" type="button" class="icon-btn" aria-label="Borrar enlace" hidden><svg><use href="#i-x"/></svg></button>
+            <button id="dock-btn" type="submit"><svg><use id="dock-icon" href="#i-paste"/></svg><span id="dock-label">Pegar</span></button>
+        </form>
     </div>
 
-    <!-- Settings Modal -->
-    <div id="settings-modal" class="modal" aria-hidden="true">
-        <div class="modal-content card">
-            <div class="modal-header">
-                <h3><i class="fa-solid fa-gear"></i> Ajustes</h3>
-                <button id="close-settings-btn" class="close-btn" aria-label="Cerrar">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div class="modal-body">
-                <div class="setting-item">
-                    <label>Motor de descarga (yt-dlp):</label>
-                    <p class="setting-desc">Versión: <strong id="engine-version">comprobando...</strong></p>
-                    <p class="setting-desc">Se actualiza solo una vez al día. Si una web empieza a fallar (por ejemplo, «Error 403»), actualízalo a mano:</p>
-                    <button id="engine-update-btn" class="secondary-btn ripple" style="margin-top:12px;width:100%;">
-                        <i class="fa-solid fa-rotate"></i> <span>Actualizar motor</span>
-                    </button>
-                </div>
-                <div id="settings-status" class="settings-status" style="display:none;">
-                    <i class="fa-solid fa-circle-check"></i>
-                    <span id="settings-status-msg">Cambios guardados correctamente</span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <div id="scrim"></div>
+    <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+        <div id="grip"><i></i></div>
+        <div id="sheet-body"></div>
+        <div id="sheet-foot"></div>
+    </section>
 
-    <script src="static/main.js"></script>
+    <div id="snack" role="status"><span></span><button hidden></button></div>
+
+    <script src="static/app.js"></script>
 </body>
 </html>

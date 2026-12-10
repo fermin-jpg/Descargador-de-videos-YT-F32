@@ -10,19 +10,21 @@ lleva dentro Python, yt-dlp y FFmpeg (librería `youtubedl-android`).
 3. Primera vez: tarda unos segundos en preparar el motor.
 
 ## Uso
-- Pega un enlace (o botón 📋) y pulsa **Analizar**; o desde YouTube/TikTok/Instagram/navegador:
-  **Compartir → Universal F32**.
-- Elige calidad (MP4 hasta 4K, o MP3 320 kbps) y **Comenzar descarga**.
+- Copia un enlace y pulsa **Pegar**; o desde YouTube/TikTok/Instagram/navegador: **Compartir → Universal F32**.
+- Elige **Vídeo** (hasta 4K) o **Música** (MP3 320 kbps) y pulsa **Descargar**. La app recuerda tu última elección.
+- La pantalla principal muestra lo que se está descargando (✕ para cancelar, ↻ para reintentar) y lo ya guardado:
+  toca un archivo para abrirlo, o ⋮ para compartirlo o eliminarlo.
 - Los MP3 llevan carátula (miniatura recortada en cuadrado), artista/título limpios y la letra incrustada
   si está en LRCLIB (lrclib.net). Si no hay letra, el MP3 se guarda igual.
 - Los archivos se guardan en **Descargas/Universal F32**. Sigue descargando con la pantalla apagada
   (notificación de progreso).
-- **Ajustes → Actualizar motor** si una web empieza a fallar (yt-dlp también se actualiza solo una vez al día).
+- **Ajustes → Actualizar el motor de descarga** si una web empieza a fallar (yt-dlp también se actualiza solo una vez al día).
 
 ## Cómo está hecho
-- `app/src/main/assets/web/` — la misma interfaz HTML/CSS/JS de la versión de PC, adaptada.
+- `app/src/main/assets/web/` — interfaz propia para móvil (sin nada cargado de internet).
 - `LocalServer.kt` — sustituye al FastAPI de `app.py`: mismas rutas `/api/...` en 127.0.0.1 (protegidas con token).
 - `Downloader.kt` — lógica de descarga de `app.py` (calidades, MP3, playlists, DRM).
+- `Library.kt` — archivos guardados: listar, miniaturas, abrir, compartir y eliminar.
 - `Engine.kt` — arranque y actualización de yt-dlp/FFmpeg; arregla FFmpeg en móviles con páginas de 16 KB
   (ver `assets/webp16k/README.txt`).
 - `Lyrics.kt` — busca la letra en LRCLIB y la escribe en la etiqueta ID3 USLT del MP3.

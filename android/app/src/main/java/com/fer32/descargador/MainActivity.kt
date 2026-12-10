@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -18,6 +19,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 
@@ -25,6 +27,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var pageLoaded = false
+    private var safeTop = 0f
+    private var safeBottom = 0f
     private var pendingSharedUrl: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -32,7 +36,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         webView = WebView(this).apply {
-            setBackgroundColor(0xFF0B0B14.toInt())
+            setBackgroundColor(0xFF160C28.toInt())
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = true
@@ -51,21 +55,29 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     pageLoaded = true
+                    injectInsets()
                     pendingSharedUrl?.let { injectUrl(it) }
                     pendingSharedUrl = null
                 }
             }
         }
         val root = FrameLayout(this).apply {
-            setBackgroundColor(0xFF0B0B14.toInt())
+            setBackgroundColor(0xFF160C28.toInt())
             addView(webView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         }
         setContentView(root)
 
-        // Android 15+ dibuja la app bajo la barra de estado: dejamos hueco para que no tape nada.
+        // La app ocupa toda la pantalla. La interfaz recibe la altura de las barras de Android para
+        // dejar ese hueco ella misma; así el panel inferior llega hasta el borde.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            v.setPadding(bars.left, 0, bars.right, keyboard)
+            val d = resources.displayMetrics.density
+            safeTop = bars.top / d
+            safeBottom = if (keyboard > 0) 0f else bars.bottom / d
+            if (pageLoaded) injectInsets()
             WindowInsetsCompat.CONSUMED
         }
 
@@ -78,9 +90,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        handleShareIntent(intent)
-        if (savedInstanceState != null) webView.restoreState(savedInstanceState)
-        else webView.loadUrl((application as F32App).server.baseUrl)
+        // Al recrearse la pantalla no se repite el enlace compartido. La página se carga siempre de nuevo:
+        // la dirección interna cambia en cada arranque y las descargas se recuperan de la app.
+        if (savedInstanceState == null) handleShareIntent(intent)
+        webView.loadUrl((application as F32App).server.baseUrl)
 
         askPermissions()
     }
@@ -88,11 +101,6 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShareIntent(intent)
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        webView.saveState(outState)
     }
 
     /** Recoge el enlace cuando compartes un vídeo desde YouTube, TikTok, el navegador, etc. */
@@ -103,12 +111,33 @@ class MainActivity : AppCompatActivity() {
         if (pageLoaded) injectUrl(url) else pendingSharedUrl = url
     }
 
+    private fun injectInsets() {
+        webView.evaluateJavascript(
+            "document.documentElement.style.setProperty('--top','${safeTop}px');" +
+                "document.documentElement.style.setProperty('--bottom','${safeBottom}px');", null)
+    }
+
     private fun injectUrl(url: String) {
         webView.evaluateJavascript("window.f32SetUrl && window.f32SetUrl(${JSONObject.quote(url)});", null)
     }
 
-    /** Funciones nativas que la interfaz web puede usar (solo el botón «Pegar»). */
+    /** Funciones nativas que la interfaz web puede usar. */
     inner class AndroidBridge {
+        private val prefs = getSharedPreferences("f32_ui", MODE_PRIVATE)
+
+        // La dirección interna cambia en cada arranque, así que localStorage no serviría para recordar nada.
+        @JavascriptInterface
+        fun getPref(key: String): String = prefs.getString(key, "") ?: ""
+
+        @JavascriptInterface
+        fun setPref(key: String, value: String) = prefs.edit().putString(key, value).apply()
+
+        /** Vibración corta al tocar (respeta el ajuste de vibración del móvil). */
+        @JavascriptInterface
+        fun tick() {
+            runOnUiThread { webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        }
+
         @JavascriptInterface
         fun readClipboard(): String {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager

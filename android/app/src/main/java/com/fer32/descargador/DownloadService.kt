@@ -45,7 +45,7 @@ class DownloadService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var wakeLock: PowerManager.WakeLock? = null
     private var started = false
-    private var hadFailures = false
+    private val startedAt = System.currentTimeMillis()
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -78,10 +78,14 @@ class DownloadService : Service() {
 
     private fun finish() {
         handler.removeCallbacks(ticker)
-        val failed = Downloader.jobs.values.count { synchronized(it) { it.optString("status") == "failed" } }
-        val done = Downloader.jobs.values.count { synchronized(it) { it.optString("status") == "completed" } }
+        // Solo las de esta tanda, no las que ya se avisaron antes.
+        fun count(status: String) = Downloader.jobs.values.count {
+            synchronized(it) { it.optString("status") == status && it.optLong("finished") >= startedAt }
+        }
+        val failed = count("failed")
+        val done = count("completed")
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        notificationManager().notify(DONE_NOTIF_ID, NotificationCompat.Builder(this, DONE_CHANNEL_ID)
+        if (failed + done > 0) notificationManager().notify(DONE_NOTIF_ID, NotificationCompat.Builder(this, DONE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Descargas terminadas")
             .setContentText(if (failed > 0) "$done completadas · $failed con error" else "$done guardadas en Descargas/${Downloader.FOLDER_NAME}")
